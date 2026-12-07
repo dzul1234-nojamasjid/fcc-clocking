@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Site Attendance & GPS Check-In</title>
+  <style>
+    :root, [data-theme="light"] {
+      --bg: #f4f6f9; --card: #ffffff; --text: #1e293b; --muted: #64748b;
+      --border: #cbd5e1; --primary: #2563eb; --in-bg: #16a34a; --out-bg: #dc2626;
+      --input-bg: #f8fafc;
+    }
+    [data-theme="dim"] {
+      --bg: #1e2430; --card: #283040; --text: #e2e8f0; --muted: #94a3b8;
+      --border: #3b465c; --primary: #3b82f6; --in-bg: #15803d; --out-bg: #b91c1c;
+      --input-bg: #1e2430;
+    }
+    [data-theme="dark"] {
+      --bg: #090d16; --card: #111827; --text: #f8fafc; --muted: #9ca3af;
+      --border: #1f2937; --primary: #3b82f6; --in-bg: #16a34a; --out-bg: #dc2626;
+      --input-bg: #090d16;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+      transition: background 0.2s, color 0.2s;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 10px; margin-bottom: 16px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, select, input {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--input-bg); color: var(--text); font-size: 0.95rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border: none; }
+    .btn-in { background: var(--in-bg); color: #fff; border: none; font-size: 1.1rem; padding: 14px; }
+    .btn-out { background: var(--out-bg); color: #fff; border: none; font-size: 1.1rem; padding: 14px; }
+    .btn-danger { background: #991b1b; color: #fff; border: none; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 16px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .status-banner {
+      padding: 10px 14px; border-radius: 8px; font-size: 0.9rem;
+      margin-bottom: 12px; background: var(--input-bg); border: 1px solid var(--border);
+    }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
+    .badge-in { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
+    .badge-out { background: rgba(220, 38, 38, 0.2); color: #f87171; }
+    [data-theme="light"] .badge-in { color: #15803d; }
+    [data-theme="light"] .badge-out { color: #b91c1c; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .hidden { display: none !important; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 8mm; }
+      body { background: #fff !important; color: #000 !important; padding: 0; font-size: 10pt; }
+      .no-print { display: none !important; }
+      .card { border: none; padding: 0; margin: 0; background: #fff !important; }
+      table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+      th, td { border: 1px solid #999; padding: 4px 6px; color: #000 !important; }
+      .print-header { display: block !important; margin-bottom: 8px; }
+    }
+    .print-header { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header class="no-print">
+    <div>
+      <h1>📍 Site Attendance System</h1>
+      <small id="clockDisplay" style="color: var(--muted);"></small>
+    </div>
+    <div class="controls">
+      <button class="btn-sm" onclick="setTheme('light')">☀️ Light</button>
+      <button class="btn-sm" onclick="setTheme('dim')">🌥️ Dim</button>
+      <button class="btn-sm" onclick="setTheme('dark')">🌙 Dark</button>
+      <button class="btn-sm btn-primary" onclick="toggleLoginModal()">🔐 Admin / Assistant</button>
+    </div>
+  </header>
+
+  <div id="loginPanel" class="card hidden no-print">
+    <h3 style="margin-top:0;">Role Access Login</h3>
+    <p style="font-size:0.85rem; color:var(--muted); margin-top:-8px;">
+      Enter your <strong>System Owner ID</strong> or <strong>Assistant ID</strong>.
+    </p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input type="password" id="rolePassInput" placeholder="Enter Access ID..." />
+      <button class="btn-primary" onclick="authenticateRole()">Unlock</button>
+      <button onclick="logoutRole()">Reset to Staff Mode</button>
+    </div>
+    <p id="roleStatusText" style="font-size:0.85rem; margin-bottom:0; color:var(--primary);"></p>
+  </div>
+
+  <div id="staffClockCard" class="card no-print">
+    <div class="status-banner" id="gpsStatus">
+      📡 Checking GPS location... Please allow location permission.
+    </div>
+
+    <div style="margin-bottom: 14px;">
+      <label style="display:block; margin-bottom:6px; font-weight:600;">Select Your Name:</label>
+      <select id="staffSelect" style="width:100%; font-size:1.05rem; padding:12px;">
+        <option value="">-- Loading Staff List --</option>
+      </select>
+    </div>
+
+    <div class="grid-2">
+      <button id="btnClockIn" class="btn-in" onclick="submitClock('IN')" disabled>✅ PUNCH IN</button>
+      <button id="btnClockOut" class="btn-out" onclick="submitClock('OUT')" disabled>🚪 PUNCH OUT</button>
+    </div>
+    <div style="margin-top:10px; text-align:right;">
+      <button class="btn-sm" onclick="checkGPS()">🔄 Refresh GPS</button>
+    </div>
+  </div>
+
+  <div id="adminControls" class="card hidden no-print">
+    <h3 style="margin-top:0;">🛠️ System Owner Controls (Read / Write / Execute / Purge)</h3>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <input type="text" id="newStaffName" placeholder="New staff name..." />
+      <button class="btn-primary" onclick="addStaff()">+ Add Staff</button>
+      <select id="removeStaffSelect"></select>
+      <button class="btn-danger" onclick="removeStaff()">Remove Staff</button>
+    </div>
+    <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <span style="font-size:0.85rem; color:var(--muted);">Danger Zone: Permanently wipe logs from database</span>
+      <button class="btn-danger btn-sm" onclick="purgeAllLogs()">🔥 PURGE ALL LOGS</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="print-header">
+      <h2 style="margin:0;">Site Attendance Log Sheet</h2>
+      <p id="printMeta" style="margin:2px 0 8px 0; font-size:9pt;"></p>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;" class="no-print">
+      <h3 style="margin:0;" id="logTitle">📋 Today's Attendance Logs</h3>
+      <div id="exportTools" class="controls hidden">
+        <input type="date" id="filterDate" onchange="loadLogs()" />
+        <button class="btn-sm" onclick="document.getElementById('filterDate').value=''; loadLogs();">Show All</button>
+        <button class="btn-sm" onclick="exportCSV()">📄 CSV</button>
+        <button class="btn-sm" onclick="exportJSON()">📦 JSON</button>
+        <button class="btn-sm btn-primary" onclick="printOnePagePDF()">🖨️ PDF (1-Page Fit)</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Staff Name</th>
+            <th>Status</th>
+            <th>Date & Time</th>
+            <th>GPS Distance</th>
+            <th class="admin-col hidden no-print">Action</th>
+          </tr>
+        </thead>
+        <tbody id="logsTableBody">
+          <tr><td colspan="6">Loading records...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CONFIG = {
+    WORKER_URL: "https://YOUR_WORKER_NAME.YOUR_SUBDOMAIN.workers.dev",
+    WORKPLACE_LAT: 1.3850,
+    WORKPLACE_LNG: 103.7443,
+    MAX_ALLOWED_METERS: 120,
+    BYPASS_GPS_FOR_TESTING: false
+  };
+
+  let currentRole = "STAFF";
+  let currentAccessId = "";
+  let currentDistance = null;
+  let currentCoords = { lat: null, lng: null };
+  let cachedLogs = [];
+
+  async function callApi(action, payload = {}) {
+    const res = await fetch(CONFIG.WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        accessId: currentAccessId,
+        payload
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("att_theme", theme);
+  }
+  setTheme(localStorage.getItem("att_theme") || "dark");
+
+  setInterval(() => {
+    document.getElementById("clockDisplay").textContent = new Date().toLocaleString();
+  }, 1000);
+
+  function getDistanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371e3;
+    const toRad = deg => deg * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function checkGPS() {
+    const statusEl = document.getElementById("gpsStatus");
+    const btnIn = document.getElementById("btnClockIn");
+    const btnOut = document.getElementById("btnClockOut");
+
+    if (CONFIG.BYPASS_GPS_FOR_TESTING) {
+      currentDistance = 0;
+      statusEl.innerHTML = "⚠️ <strong>Test Mode Active:</strong> GPS check bypassed.";
+      btnIn.disabled = false;
+      btnOut.disabled = false;
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      statusEl.innerHTML = "❌ GPS not supported on this browser.";
+      return;
+    }
+
+    statusEl.innerHTML = "📡 Acquiring GPS satellite fix...";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        currentCoords.lat = pos.coords.latitude;
+        currentCoords.lng = pos.coords.longitude;
+        currentDistance = getDistanceMeters(
+          currentCoords.lat, currentCoords.lng,
+          CONFIG.WORKPLACE_LAT, CONFIG.WORKPLACE_LNG
+        );
+
+        if (currentDistance <= CONFIG.MAX_ALLOWED_METERS) {
+          statusEl.innerHTML = `✅ <strong>Location Verified:</strong> You are at the workplace (${currentDistance}m away).`;
+          btnIn.disabled = false;
+          btnOut.disabled = false;
+        } else {
+          statusEl.innerHTML = `⛔ <strong>Outside Workplace:</strong> You are <strong>${currentDistance}m</strong> away (Max allowed: ${CONFIG.MAX_ALLOWED_METERS}m). Clock-in blocked.`;
+          btnIn.disabled = true;
+          btnOut.disabled = true;
+        }
+      },
+      (err) => {
+        statusEl.innerHTML = `❌ <strong>GPS Error:</strong> ${err.message}. Please enable Location Services and click Refresh GPS.`;
+        btnIn.disabled = true;
+        btnOut.disabled = true;
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }
+
+  function toggleLoginModal() {
+    document.getElementById("loginPanel").classList.toggle("hidden");
+  }
+
+  async function authenticateRole() {
+    const enteredId = document.getElementById("rolePassInput").value.trim();
+    if (!enteredId) return alert("Please enter an Access ID.");
+
+    try {
+      const res = await fetch(CONFIG.WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "get_logs", accessId: enteredId, payload: {} })
+      });
+      if (!res.ok) throw new Error("Access check failed");
+
+      currentAccessId = enteredId;
+      // Check if admin by attempting a harmless read-only verification or UI role prompt
+      const probe = await fetch(CONFIG.WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_log", accessId: enteredId, payload: { id: "00000000-0000-0000-0000-000000000000" } })
+      });
+      currentRole = probe.status === 403 ? "ASSISTANT" : "ADMIN";
+      document.getElementById("rolePassInput").value = "";
+      applyRoleUI();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function logoutRole() {
+    currentRole = "STAFF";
+    currentAccessId = "";
+    applyRoleUI();
+  }
+
+  function applyRoleUI() {
+    const isAdmin = currentRole === "ADMIN";
+    const isPrivileged = currentRole === "ADMIN" || currentRole === "ASSISTANT";
+
+    document.getElementById("roleStatusText").textContent = `Current Mode: ${currentRole}`;
+    document.getElementById("adminControls").classList.toggle("hidden", !isAdmin);
+    document.getElementById("exportTools").classList.toggle("hidden", !isPrivileged);
+    document.querySelectorAll(".admin-col").forEach(el => el.classList.toggle("hidden", !isAdmin));
+    document.getElementById("logTitle").textContent = isPrivileged ? "📋 Full Attendance Records" : "📋 Today's Attendance Logs";
+    loadLogs();
+  }
+
+  async function loadStaff() {
+    try {
+      const data = await callApi("get_staff");
+      const select = document.getElementById("staffSelect");
+      const removeSelect = document.getElementById("removeStaffSelect");
+      select.innerHTML = `<option value="">-- Tap to Choose Your Name --</option>`;
+      removeSelect.innerHTML = "";
+
+      data.forEach(s => {
+        select.innerHTML += `<option value="${s.name}">${s.name}</option>`;
+        removeSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function submitClock(punchType) {
+    const staffName = document.getElementById("staffSelect").value;
+    if (!staffName) return alert("Please select your name first!");
+
+    const btn = punchType === "IN" ? document.getElementById("btnClockIn") : document.getElementById("btnClockOut");
+    btn.disabled = true;
+
+    try {
+      await callApi("clock", {
+        staff_name: staffName,
+        punch_type: punchType,
+        distance_meters: currentDistance,
+        lat: currentCoords.lat,
+        lng: currentCoords.lng
+      });
+      alert(`✅ Success! ${staffName} punched ${punchType}.`);
+      loadLogs();
+    } catch (err) {
+      alert("Error saving record: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function addStaff() {
+    if (currentRole !== "ADMIN") return;
+    const name = document.getElementById("newStaffName").value.trim();
+    if (!name) return;
+    try {
+      await callApi("add_staff", { name });
+      document.getElementById("newStaffName").value = "";
+      loadStaff();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function removeStaff() {
+    if (currentRole !== "ADMIN") return;
+    const id = document.getElementById("removeStaffSelect").value;
+    if (!id || !confirm("Remove this staff from active list?")) return;
+    try {
+      await callApi("remove_staff", { id });
+      loadStaff();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteSingleLog(id) {
+    if (currentRole !== "ADMIN" || !confirm("Delete this entry?")) return;
+    try {
+      await callApi("delete_log", { id });
+      loadLogs();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function purgeAllLogs() {
+    if (currentRole !== "ADMIN") return;
+    const check = prompt("Type PURGE to permanently delete ALL attendance logs:");
+    if (check !== "PURGE") return;
+    try {
+      await callApi("purge_logs");
+      loadLogs();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function loadLogs() {
+    try {
+      const filterDate = document.getElementById("filterDate").value;
+      const data = await callApi("get_logs", { filterDate });
+      cachedLogs = data || [];
+
+      const tbody = document.getElementById("logsTableBody");
+      if (!cachedLogs.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">No records found.</td></tr>`;
+        return;
+      }
+
+      const isAdmin = currentRole === "ADMIN";
+      tbody.innerHTML = cachedLogs.map((row, idx) => {
+        const dt = new Date(row.logged_at).toLocaleString();
+        const badge = row.action === "IN" ? "badge-in" : "badge-out";
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${row.staff_name}</strong></td>
+            <td><span class="badge ${badge}">${row.action}</span></td>
+            <td>${dt}</td>
+            <td>${row.distance_meters !== null ? row.distance_meters + "m" : "-"}</td>
+            <td class="admin-col ${isAdmin ? "" : "hidden"} no-print">
+              <button class="btn-danger btn-sm" onclick="deleteSingleLog('${row.id}')">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function exportCSV() {
+    if (!cachedLogs.length) return alert("No data to export.");
+    const headers = ["No,Staff Name,Action,Date Time,Distance (m)"];
+    const rows = cachedLogs.map((r, i) =>
+      `${i + 1},"${r.staff_name}",${r.action},"${new Date(r.logged_at).toLocaleString()}",${r.distance_meters ?? ""}`
+    );
+    downloadFile(headers.concat(rows).join("\n"), "attendance_logs.csv", "text/csv");
+  }
+
+  function exportJSON() {
+    if (!cachedLogs.length) return alert("No data to export.");
+    downloadFile(JSON.stringify(cachedLogs, null, 2), "attendance_logs.json", "application/json");
+  }
+
+  function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  function printOnePagePDF() {
+    document.getElementById("printMeta").textContent =
+      `Printed on: ${new Date().toLocaleString()} | Total Records: ${cachedLogs.length}`;
+    window.print();
+  }
+
+  loadStaff();
+  loadLogs();
+  checkGPS();
+</script>
+</body>
+</html>
