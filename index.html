@@ -1,24 +1,34 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="blue">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Site Attendance & GPS Check-In</title>
   <style>
-    :root, [data-theme="light"] {
-      --bg: #f4f6f9; --card: #ffffff; --text: #1e293b; --muted: #64748b;
-      --border: #cbd5e1; --primary: #2563eb; --in-bg: #16a34a; --out-bg: #dc2626;
-      --input-bg: #f8fafc;
+    :root, [data-theme="blue"] {
+      --bg: #081224; --card: #0f1e38; --text: #f0f6ff; --muted: #93b4db;
+      --border: #1e3a5f; --primary: #38bdf8; --in-bg: #16a34a; --out-bg: #dc2626;
+      --input-bg: #081224;
     }
-    [data-theme="dim"] {
-      --bg: #1e2430; --card: #283040; --text: #e2e8f0; --muted: #94a3b8;
-      --border: #3b465c; --primary: #3b82f6; --in-bg: #15803d; --out-bg: #b91c1c;
-      --input-bg: #1e2430;
+    [data-theme="red"] {
+      --bg: #1b090c; --card: #2d1015; --text: #fff1f2; --muted: #e2a3ad;
+      --border: #521d26; --primary: #f43f5e; --in-bg: #16a34a; --out-bg: #dc2626;
+      --input-bg: #1b090c;
     }
-    [data-theme="dark"] {
-      --bg: #090d16; --card: #111827; --text: #f8fafc; --muted: #9ca3af;
-      --border: #1f2937; --primary: #3b82f6; --in-bg: #16a34a; --out-bg: #dc2626;
-      --input-bg: #090d16;
+    [data-theme="yellow"] {
+      --bg: #1f1b07; --card: #332c0d; --text: #fefce8; --muted: #dfd18a;
+      --border: #5c4f16; --primary: #eab308; --in-bg: #16a34a; --out-bg: #dc2626;
+      --input-bg: #1f1b07;
+    }
+    [data-theme="green"] {
+      --bg: #071a12; --card: #0e2c1f; --text: #ecfdf5; --muted: #8ec9ae;
+      --border: #1b4d37; --primary: #22c55e; --in-bg: #15803d; --out-bg: #dc2626;
+      --input-bg: #071a12;
+    }
+    [data-theme="gold"] {
+      --bg: #1a1406; --card: #2c220a; --text: #fffbeb; --muted: #e5c675;
+      --border: #574312; --primary: #f59e0b; --in-bg: #16a34a; --out-bg: #dc2626;
+      --input-bg: #1a1406;
     }
 
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -32,17 +42,18 @@
       align-items: center; gap: 10px; margin-bottom: 16px;
     }
     h1 { font-size: 1.35rem; margin: 0; }
-    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     button, select, input {
       padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);
       background: var(--input-bg); color: var(--text); font-size: 0.95rem;
     }
     button { cursor: pointer; font-weight: 600; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; border: none; }
+    .btn-primary { background: var(--primary); color: #0b1120; border: none; }
     .btn-in { background: var(--in-bg); color: #fff; border: none; font-size: 1.1rem; padding: 14px; }
     .btn-out { background: var(--out-bg); color: #fff; border: none; font-size: 1.1rem; padding: 14px; }
     .btn-danger { background: #991b1b; color: #fff; border: none; }
+    .btn-logout { background: transparent; color: var(--text); border: 1px solid var(--border); }
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
 
     .card {
@@ -59,8 +70,6 @@
     .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
     .badge-in { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .badge-out { background: rgba(220, 38, 38, 0.2); color: #f87171; }
-    [data-theme="light"] .badge-in { color: #15803d; }
-    [data-theme="light"] .badge-out { color: #b91c1c; }
 
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -88,10 +97,13 @@
       <small id="clockDisplay" style="color: var(--muted);"></small>
     </div>
     <div class="controls">
-      <button class="btn-sm" onclick="setTheme('light')">☀️ Light</button>
-      <button class="btn-sm" onclick="setTheme('dim')">🌥️ Dim</button>
-      <button class="btn-sm" onclick="setTheme('dark')">🌙 Dark</button>
+      <button class="btn-sm" onclick="setTheme('red')">🔴 Red</button>
+      <button class="btn-sm" onclick="setTheme('blue')">🔵 Blue</button>
+      <button class="btn-sm" onclick="setTheme('yellow')">🟡 Yellow</button>
+      <button class="btn-sm" onclick="setTheme('green')">🟢 Green</button>
+      <button class="btn-sm" onclick="setTheme('gold')">🟨 Gold</button>
       <button class="btn-sm btn-primary" onclick="toggleLoginModal()">🔐 Admin / Assistant</button>
+      <button id="btnLogout" class="btn-sm btn-logout hidden" onclick="logoutRole()">🚪 Logout</button>
     </div>
   </header>
 
@@ -103,7 +115,7 @@
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <input type="password" id="rolePassInput" placeholder="Enter Access ID..." />
       <button class="btn-primary" onclick="authenticateRole()">Unlock</button>
-      <button onclick="logoutRole()">Reset to Staff Mode</button>
+      <button class="btn-logout" onclick="logoutRole()">🚪 Logout</button>
     </div>
     <p id="roleStatusText" style="font-size:0.85rem; margin-bottom:0; color:var(--primary);"></p>
   </div>
@@ -189,11 +201,29 @@
     BYPASS_GPS_FOR_TESTING: false
   };
 
+  const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
   let currentRole = "STAFF";
   let currentAccessId = "";
   let currentDistance = null;
   let currentCoords = { lat: null, lng: null };
   let cachedLogs = [];
+
+  function formatBoldDate(dateInput) {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (Number.isNaN(d.getTime())) return String(dateInput || "");
+    const day = String(d.getDate()).padStart(2, "0");
+    const mon = MONTHS_SHORT[d.getMonth()];
+    const yr = d.getFullYear();
+    return `<strong>${day} ${mon} ${yr}</strong>`;
+  }
+
+  function formatDateTimeBold(dateInput) {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (Number.isNaN(d.getTime())) return String(dateInput || "");
+    const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return `${formatBoldDate(d)}, ${timeStr}`;
+  }
 
   async function callApi(action, payload = {}) {
     const res = await fetch(CONFIG.WORKER_URL, {
@@ -214,11 +244,15 @@
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("att_theme", theme);
   }
-  setTheme(localStorage.getItem("att_theme") || "dark");
+  setTheme(localStorage.getItem("att_theme") || "blue");
 
-  setInterval(() => {
-    document.getElementById("clockDisplay").textContent = new Date().toLocaleString();
-  }, 1000);
+  function updateClockDisplay() {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    document.getElementById("clockDisplay").innerHTML = `${formatBoldDate(now)}, ${timeStr}`;
+  }
+  updateClockDisplay();
+  setInterval(updateClockDisplay, 1000);
 
   function getDistanceMeters(lat1, lon1, lat2, lon2) {
     const R = 6371e3;
@@ -294,7 +328,6 @@
       if (!res.ok) throw new Error("Access check failed");
 
       currentAccessId = enteredId;
-      // Check if admin by attempting a harmless read-only verification or UI role prompt
       const probe = await fetch(CONFIG.WORKER_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -302,6 +335,13 @@
       });
       currentRole = probe.status === 403 ? "ASSISTANT" : "ADMIN";
       document.getElementById("rolePassInput").value = "";
+
+      if (currentRole === "ADMIN") {
+        setTheme("red");
+      } else if (currentRole === "ASSISTANT") {
+        setTheme("blue");
+      }
+
       applyRoleUI();
     } catch (err) {
       alert(err.message);
@@ -311,6 +351,8 @@
   function logoutRole() {
     currentRole = "STAFF";
     currentAccessId = "";
+    setTheme("blue");
+    document.getElementById("loginPanel").classList.add("hidden");
     applyRoleUI();
   }
 
@@ -319,6 +361,7 @@
     const isPrivileged = currentRole === "ADMIN" || currentRole === "ASSISTANT";
 
     document.getElementById("roleStatusText").textContent = `Current Mode: ${currentRole}`;
+    document.getElementById("btnLogout").classList.toggle("hidden", currentRole === "STAFF");
     document.getElementById("adminControls").classList.toggle("hidden", !isAdmin);
     document.getElementById("exportTools").classList.toggle("hidden", !isPrivileged);
     document.querySelectorAll(".admin-col").forEach(el => el.classList.toggle("hidden", !isAdmin));
@@ -428,14 +471,14 @@
 
       const isAdmin = currentRole === "ADMIN";
       tbody.innerHTML = cachedLogs.map((row, idx) => {
-        const dt = new Date(row.logged_at).toLocaleString();
+        const dtHtml = formatDateTimeBold(row.logged_at);
         const badge = row.action === "IN" ? "badge-in" : "badge-out";
         return `
           <tr>
             <td>${idx + 1}</td>
             <td><strong>${row.staff_name}</strong></td>
             <td><span class="badge ${badge}">${row.action}</span></td>
-            <td>${dt}</td>
+            <td>${dtHtml}</td>
             <td>${row.distance_meters !== null ? row.distance_meters + "m" : "-"}</td>
             <td class="admin-col ${isAdmin ? "" : "hidden"} no-print">
               <button class="btn-danger btn-sm" onclick="deleteSingleLog('${row.id}')">✕</button>
